@@ -14,6 +14,20 @@ body{
     margin: 0;
 }
 
+/* DARK MODE */
+body.dark-mode {
+    background-color: #1e293b;
+    color: #f8fafc;
+}
+
+body.dark-mode table {
+    border-color: #475569;
+}
+
+body.dark-mode .topbar-links {
+    color: #e2e8f0;
+}
+
 /* TOPBAR */
 .topbar{
     font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
@@ -103,8 +117,9 @@ button{
     border-width: 0;
     width: var(--width);
     height: var(--height);
-
 }
+
+
 
 button:hover{
     background-color: var(--interactColor);
@@ -204,8 +219,7 @@ ol {
 ol li {
     float: none;
     display: list-item;
-    font-family: 'Trebuchet MS', 'Lucida Sans Unicode',
-                 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+    font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
     font-size: var(--fontSize);
     padding: 5px 0;
 }

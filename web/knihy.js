@@ -78,6 +78,22 @@ function nacitajKnihy(){
                     formularDialog.showModal();
                 };
 
+                const pozicatBtn = document.createElement("button");
+                pozicatBtn.textContent = "Pozicat";
+                pozicatBtn.onclick = () => {
+                    fetch("/api/vypozicky", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ kniha_id: kniha.id })
+                    })
+                        .then(async res => {
+                            const msg = await res.text();
+                            alert(msg);
+                            if (res.ok) nacitajKnihy();
+                        });
+                };
+
+                bunka.appendChild(pozicatBtn);
                 bunka.appendChild(tlacidlo);
                 bunka.appendChild(cenaInput);
                 bunka.appendChild(cenaBtn);
@@ -154,7 +170,7 @@ formular.addEventListener("submit", event => {
         : "/api/knihy";
 
     const udaje = upravuje
-        ? { nazov: kniha.nazov, autor: kniha.autor, rok: kniha.rok }
+        ? { nazov: kniha.nazov, autor: kniha.autor, rok: kniha.rok, cena: kniha.cena }
         : kniha;
 
     fetch(url, {
