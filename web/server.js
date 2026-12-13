@@ -1,3 +1,6 @@
+// Načíta premenné zo súboru .env do process.env
+require("dotenv").config();
+
 // configuracia serveru  
 
 
@@ -7,11 +10,37 @@
 // musim byt v tom istom priecinku DUH
 // -> http://localhost:3000
 
+// controla /health cez spustenie servera a potom 
+// http://localhost:3000/health
+
+// controla Prihlasovanie a HttpOnly cookie
+// otvorit http://localhost:3000/prihlasenie.html
+// prihlasit sa a skontrolovat si cookies v developeri http://localhost:3000
+// mala by vyzeraet:
+/*Name: user_id
+HttpOnly: true
+SameSite: Lax
+Path: /
+*/
+// do conzoly document.cookie
+// vypis by mal byt prazdny
+// d
+
+
 // zapinanie cookies -> npm install cookie - parser
 
 const express = require("express"); // naimportuje Express kniznicu pre tvorbu API serveru
 const mysql = require("mysql"); // naimportuje kniznicu mysql pre pripojenie k databaze
 const app = express(); // zapise Express do premennej kturu potom pouzivame na volanie ????
+
+// process.env obsahuje premenné načítané zo súboru .env.
+// Number() prevedie textovú hodnotu PORT/DB_PORT na číslo.
+// Operátor || použije predvolenú hodnotu, ak premenná chýba alebo je prázdna.
+const PORT = Number(process.env.PORT) || 3000;
+const NODE_ENV = process.env.NODE_ENV || "development";
+// CORS_ORIGIN musí byť presná adresa klienta bez koncovej lomky.
+// replace(/\/+$/, "") odstráni jednu alebo viac lomiek na konci hodnoty.
+const CORS_ORIGIN = (process.env.CORS_ORIGIN || "http://localhost:3000").replace(/\/+$/, "");
 
 // pridanie na bcryptjs
 const bcrypt = require("bcryptjs");
@@ -21,9 +50,36 @@ const { error } = require("node:console"); // na co je to toto?????
 app.use(express.json()); // umoznuje serveru prijimat JSON z HTTP poziadaviek ?
 
 const cookieParser = require ("cookie-parser"); // umožní Express serveru čítať prichá-dzajúce cookies z hlavičky Cookie:
-app.use( cookieParser ());
+app.use(cookieParser());
 
 app.use(express.static(__dirname)); // dava staticke subory z priecinka kde je server.js
+
+// CORS riadi, z ktorých webových pôvodov môže klient volať tento API server.
+// Middleware sa spustí pre každú požiadavku pred samotnými routami.
+app.use((req, res, next) => {
+    // Origin je adresa, z ktorej prehliadač požiadavku odoslal.
+    // Hlavičky CORS sa pridajú iba pre povolený pôvod z CORS_ORIGIN.
+    if (req.headers.origin === CORS_ORIGIN) {
+        // Access-Control-Allow-Origin oznámi prehliadaču povolený pôvod.
+        res.setHeader("Access-Control-Allow-Origin", CORS_ORIGIN);
+        // Credentials umožní odoslanie HttpOnly cookie spolu s cross-origin požiadavkou.
+        res.setHeader("Access-Control-Allow-Credentials", "true");
+        // Vary oznámi cache, že odpoveď sa môže líšiť podľa Origin.
+        res.setHeader("Vary", "Origin");
+    }
+
+    // OPTIONS je predbežná "preflight" požiadavka, ktorú prehliadač odošle
+    // pred určitými POST, PUT, PATCH alebo DELETE požiadavkami.
+    if (req.method === "OPTIONS") {
+        // Oznámime prehliadaču povolené HTTP metódy a požadované hlavičky.
+        res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        // 204 znamená, že preflight bol úspešný a nemá telo odpovede.
+        return res.sendStatus(204);
+    }
+
+    next();
+});
 
 
 // budeme pouzivat vzdy
@@ -31,10 +87,13 @@ app.use(express.static(__dirname)); // dava staticke subory z priecinka kde je s
 //   |
 //   V
 const db = mysql.createConnection({ // databazove nastavenie
-    host: "localhost",          // bezime na tomto pocitaci
-    user: "root",               // meno pouzivatela MySQL
-    password: "",               
-    database: "kniznica_db"     // moja databaza
+    // Hodnoty pripojenia sa načítajú z premenných prostredia.
+    // || použije predvolenú hodnotu, zatiaľ čo ?? zachová aj prázdne heslo.
+    host: process.env.DB_HOST || "localhost",
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER || "root",
+    password: process.env.DB_PASSWORD ?? "",
+    database: process.env.DB_NAME || "kniznica_db"
 });
 
 db.connect(error => { // pripajame sa k databze, ak sa nepodari pripojit chyba sa ulozi do premennej error
@@ -204,10 +263,10 @@ app.post("/api/prihlasenie", (req, res) => {
 
         // Nastavenie bezpecnej cookie (JS cez document . cookie ju neprecita )
         res.cookie("user_id", pouzivatel.id, {
-        httpOnly : true,
-        sameSite : "lax",
-        maxAge : 3600000, // 1 hodina (v ms)
-        path : "/"
+            httpOnly : true,
+            sameSite : "lax",
+            maxAge : 3600000, // 1 hodina (v ms)
+            path : "/"
         });
 
         res.json({
@@ -225,6 +284,7 @@ app.post("/api/prihlasenie", (req, res) => {
 app.get("/api/me", (req, res) => {
     const userId = req.cookies.user_id;
     if (!userId) return res.status(401).json({ prihlaseny: false });
+    
     const sql = "SELECT id, meno, email FROM pouzivatelia WHERE id = ?";
     db.query(sql, [userId], (error, vysledok) => {
         if (error || vysledok.length === 0) {
@@ -347,8 +407,30 @@ app.get("/api/vystupy/:typ", (req, res) => {
     }
 
     db.query(sql, parametre, (error, riadky) => {
-        if (error) return res.status(500).send("Chyba SQL: " + error.message);
+        // Klient dostane iba všeobecnú správu, aby sa SQL detail nezverejnil.
+        if (error) return res.status(500).send("Chyba SQL");
         res.json(riadky);
+    });
+});
+
+
+// Healthcheck overí, či server beží a či môže vykonať dotaz do databázy.
+// SELECT 1 je jednoduchý dotaz, ktorý nečíta ani nemení údaje.
+app.get("/health", (req, res) => {
+    db.query("SELECT 1", error => {
+        if (error) {
+            // Detail chyby sa zapisuje iba na server, nie do odpovede klientovi.
+            console.error("Healthcheck databazy zlyhal:", error);
+            return res.status(503).json({
+                status: "error",
+                database: "unavailable"
+            });
+        }
+
+        res.status(200).json({
+            status: "ok",
+            database: "connected"
+        });
     });
 });
 
@@ -359,6 +441,9 @@ app.use((req, res) => {
 });
 
 
-app.listen(3000, () =>{
-    console.log("Web: http://localhost:3000")
+// app.listen spustí HTTP server. PORT pochádza z .env alebo je 3000.
+// Callback sa vykoná až po úspešnom otvorení portu.
+app.listen(PORT, () =>{
+    console.log(`Environment: ${NODE_ENV}`);
+    console.log(`Web: http://localhost:${PORT}`);
 });

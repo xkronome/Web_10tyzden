@@ -1,1 +1,5 @@
-web/node_modules/
+# Lokalne premenné prostredia obsahujúce citlivé údaje
+.env
+
+# Nainštalované závislosti projektu
+node_modules/
